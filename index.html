@@ -1,0 +1,893 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { BookOpen, Activity, Stethoscope, AlertCircle, CheckCircle, HelpCircle, ChevronRight, RotateCcw, ArrowRight, Brain, Sparkles, Send, Loader, PlusCircle, Save, Copy } from 'lucide-react';
+
+// --- API CONFIGURATION ---
+const apiKey = ""; // The environment will provide the key at runtime.
+
+// --- INITIAL DATASET (15 FULL CASES) ---
+const initialCasesData = [
+  // --- RESPIRATORY CASES ---
+  {
+    id: 1,
+    title: "Case 1: The Breathless Smoker (COPD)",
+    category: "Respiratory",
+    scenario: "65-year-old male, heavy smoker (40 pack-years). Grade III dyspnea, chronic dry cough. Inspection: Barrel-shaped chest, pursed-lip breathing.",
+    diagnosis: "Emphysema (COPD)",
+    findings: ["Hyper-resonant percussion", "Decreased TVF", "Prolonged expiration", "Hoover's sign positive"],
+    questions: [
+      { q: "Percussion note at Kroing's isthmus?", options: ["Dull", "Resonant", "Hyper-resonant", "Stony Dull"], answer: "Hyper-resonant", explanation: "Due to apical hyperinflation in emphysema." },
+      { q: "What is Hoover's sign?", options: ["Paradoxical inward rib movement", "Paradoxical abdominal movement", "Tracheal tug", "Intercostal recession"], answer: "Paradoxical inward rib movement", explanation: "Lower ribs move inward during inspiration due to flattened diaphragm contraction." }
+    ]
+  },
+  {
+    id: 2,
+    title: "Case 2: The Rusty Cough (Pneumonia)",
+    category: "Respiratory",
+    scenario: "50-year-old male, high fever, right-sided chest pain, 'rusty' sputum.",
+    diagnosis: "Lobar Pneumonia (Consolidation)",
+    findings: ["Bronchial breathing", "Increased TVF", "Dullness on percussion", "Coarse crackles"],
+    questions: [
+      { q: "Effect on Tactile Vocal Fremitus (TVF)?", options: ["Increased", "Decreased", "Normal", "Absent"], answer: "Increased", explanation: "Solid tissue (consolidation) transmits sound vibrations better than air-filled tissue." },
+      { q: "Type of breath sound expected?", options: ["Vesicular", "Bronchial", "Diminished", "Amphoric"], answer: "Bronchial", explanation: "Harsh, hollow sounds heard over consolidation, similar to tracheal sounds." }
+    ]
+  },
+  {
+    id: 3,
+    title: "Case 3: The Stony Silence (Pleural Effusion)",
+    category: "Respiratory",
+    scenario: "45-year-old female, progressive dyspnea, dull ache in left side. Trachea shifted to the Right.",
+    diagnosis: "Massive Left Pleural Effusion",
+    findings: ["Stony dullness", "Decreased/Absent TVF", "Diminished breath sounds", "Tracheal shift away"],
+    questions: [
+      { q: "Percussion note characteristic of effusion?", options: ["Dull", "Stony Dull", "Hyper-resonant", "Resonant"], answer: "Stony Dull", explanation: "Classic sign of fluid accumulation in the pleural space, extremely dull note." },
+      { q: "Direction of Tracheal Shift?", options: ["Towards lesion", "Away from lesion", "Central", "None"], answer: "Away from lesion", explanation: "Massive fluid volume pushes the mediastinum to the opposite healthy side." }
+    ]
+  },
+  {
+    id: 4,
+    title: "Case 4: The Sudden Gasp (Pneumothorax)",
+    category: "Respiratory",
+    scenario: "Tall, thin 20-year-old male. Sudden onset sharp chest pain and dyspnea. No trauma.",
+    diagnosis: "Spontaneous Pneumothorax",
+    findings: ["Hyper-resonant percussion", "Decreased TVF", "Diminished breath sounds", "Reduced expansion"],
+    questions: [
+      { q: "Percussion note expected?", options: ["Dull", "Resonant", "Hyper-resonant", "Stony Dull"], answer: "Hyper-resonant", explanation: "Excess air in the pleural space acts as a resonator, increasing the note intensity." },
+      { q: "Effect on breath sounds?", options: ["Increased", "Bronchial", "Diminished/Absent", "Vesicular"], answer: "Diminished/Absent", explanation: "The air cushion between the lung and chest wall prevents breath sound transmission." }
+    ]
+  },
+  {
+    id: 5,
+    title: "Case 5: The Morning Sputum (Bronchiectasis)",
+    category: "Respiratory",
+    scenario: "35-year-old male, history of childhood infections. Complains of copious purulent sputum, especially in the morning. Clubbing present.",
+    diagnosis: "Wet Bronchiectasis",
+    findings: ["Coarse crackles (bilateral bases)", "Clubbing", "3-layered sputum", "Halitosis"],
+    questions: [
+      { q: "Characteristic of sputum?", options: ["Rusty", "Pink frothy", "3-layered purulent", "Mucoid"], answer: "3-layered purulent", explanation: "Typically separates into froth, fluid, and sediment layers upon standing." },
+      { q: "Type of crackles heard?", options: ["Fine", "Coarse", "Velcro", "Absent"], answer: "Coarse", explanation: "Caused by air passing through secretions in dilated bronchi." }
+    ]
+  },
+  {
+    id: 6,
+    title: "Case 6: The Velcro Lungs (Fibrosis)",
+    category: "Respiratory",
+    scenario: "60-year-old male, pigeon breeder. Progressive dyspnea, dry cough. Clubbing present.",
+    diagnosis: "Interstitial Lung Disease (Fibrosis)",
+    findings: ["Fine 'Velcro' crackles", "Clubbing", "Limited expansion", "Central trachea (usually)"],
+    questions: [
+      { q: "Type of crackles characteristic of fibrosis?", options: ["Coarse", "Fine (Velcro)", "Musical", "None"], answer: "Fine (Velcro)", explanation: "End-inspiratory fine crackles resembling the sound of pulling velcro apart." },
+      { q: "Does fibrosis cause mediastinal shift?", options: ["Yes, Towards", "Yes, Away", "No (unless massive)", "Variable"], answer: "Yes, Towards", explanation: "Fibrosis causes volume loss, pulling structures towards the affected side if unilateral." }
+    ]
+  },
+
+  // --- CARDIAC CASES ---
+  {
+    id: 7,
+    title: "Case 7: The Rheumatic Heart (Mitral Stenosis)",
+    category: "Cardiac",
+    scenario: "40-year-old female. Dyspnea, palpitations. Face shows Malar Flush.",
+    diagnosis: "Mitral Stenosis",
+    findings: ["Tapping Apex", "Loud S1", "Mid-diastolic rumbling murmur", "Diastolic thrill"],
+    questions: [
+      { q: "Character of Apex Beat?", options: ["Heaving", "Tapping", "Hyperdynamic", "Diffused"], answer: "Tapping", explanation: "A tapping apex represents a palpable Loud S1, typical of Mitral Stenosis." },
+      { q: "Auscultation finding?", options: ["Pan-systolic murmur", "Ejection systolic murmur", "Mid-diastolic murmur", "Early diastolic murmur"], answer: "Mid-diastolic murmur", explanation: "Low pitched rumbling murmur due to turbulent flow across the stenotic mitral valve during diastole." }
+    ]
+  },
+  {
+    id: 8,
+    title: "Case 8: The Leaking Valve (Mitral Regurgitation)",
+    category: "Cardiac",
+    scenario: "55-year-old male. Fatigue, palpitations. Apex beat displaced outward and forceful.",
+    diagnosis: "Mitral Regurgitation",
+    findings: ["Hyperdynamic Apex", "Soft S1", "Pan-systolic murmur radiating to axilla", "Systolic thrill"],
+    questions: [
+      { q: "Where does the murmur radiate?", options: ["Carotids", "Axilla", "Back", "Sternum"], answer: "Axilla", explanation: "Classic radiation for MR is to the left axilla." },
+      { q: "Character of the murmur?", options: ["Ejection systolic", "Pan-systolic", "Diastolic", "Continuous"], answer: "Pan-systolic", explanation: "Lasts throughout systole, burying S1 and S2, as blood leaks back into LA." }
+    ]
+  },
+  {
+    id: 9,
+    title: "Case 9: The Fainting Elder (Aortic Stenosis)",
+    category: "Cardiac",
+    scenario: "70-year-old male. Syncope on exertion, angina. Pulse is low volume and slow rising.",
+    diagnosis: "Aortic Stenosis",
+    findings: ["Slow-rising pulse (Pulsus Parvus et Tardus)", "Heaving Apex", "Ejection Systolic Murmur", "Narrow pulse pressure"],
+    questions: [
+      { q: "Character of the pulse?", options: ["Collapsing", "Slow-rising", "Bounding", "Jerky"], answer: "Slow-rising", explanation: "Delayed ejection through the narrowed aortic valve causes a slow upstroke." },
+      { q: "Where does the murmur radiate?", options: ["Axilla", "Carotids", "Back", "Epigastrium"], answer: "Carotids", explanation: "Systolic turbulence transmits up the carotid arteries." }
+    ]
+  },
+  {
+    id: 10,
+    title: "Case 10: The Head Bobber (Aortic Regurgitation)",
+    category: "Cardiac",
+    scenario: "30-year-old male. Palpitations. Visible carotid pulsations. Head nods with pulse.",
+    diagnosis: "Aortic Regurgitation",
+    findings: ["Collapsing Pulse", "Wide pulse pressure", "Early Diastolic Murmur", "De Musset's Sign"],
+    questions: [
+      { q: "What is the head nodding sign called?", options: ["De Musset's", "Corrigan's", "Traube's", "Muller's"], answer: "De Musset's", explanation: "Rhythmic head bobbing synchronized with the heart beat." },
+      { q: "Character of the murmur?", options: ["Pan-systolic", "Mid-diastolic", "Early diastolic", "Continuous"], answer: "Early diastolic", explanation: "Soft, high-pitched blowing murmur heard immediately after S2." }
+    ]
+  },
+  {
+    id: 11,
+    title: "Case 11: The Swollen System (Right Heart Failure)",
+    category: "Cardiac",
+    scenario: "60-year-old male with COPD history. Bilateral leg edema, abdominal distension.",
+    diagnosis: "Right-Sided Heart Failure (Cor Pulmonale)",
+    findings: ["Raised JVP", "Pitting Edema", "Tender Hepatomegaly", "Parasternal Heave"],
+    questions: [
+      { q: "What indicates Right Ventricular Hypertrophy on palpation?", options: ["Tapping Apex", "Left Parasternal Heave", "Epigastric pulsation", "Thrill"], answer: "Left Parasternal Heave", explanation: "Impulse felt at the left sternal border lifting the hand." },
+      { q: "Positive Hepato-jugular reflux definition?", options: ["Rise >1cm", "Sustained rise >4cm", "Fall in JVP", "Pain only"], answer: "Sustained rise >4cm", explanation: "Indicates inability of the failing RV to handle increased venous return." }
+    ]
+  },
+  {
+    id: 12,
+    title: "Case 12: The Machinery (PDA)",
+    category: "Cardiac",
+    scenario: "Young child. Asymptomatic mostly. Continuous murmur heard at Left Infraclavicular area.",
+    diagnosis: "Patent Ductus Arteriosus (PDA)",
+    findings: ["Continuous 'Machinery' Murmur", "Collapsing Pulse", "Wide Pulse Pressure", "Differential Cyanosis (if reversed)"],
+    questions: [
+      { q: "Character of the murmur?", options: ["Systolic only", "Diastolic only", "Continuous", "Ejection"], answer: "Continuous", explanation: "Pressure in Aorta > Pulmonary Artery in both systole and diastole causing flow throughout cardiac cycle." },
+      { q: "Pulse character often seen?", options: ["Slow rising", "Collapsing", "Thready", "Alternans"], answer: "Collapsing", explanation: "Due to runoff from aorta to pulmonary artery during diastole." }
+    ]
+  },
+
+  // --- VASCULAR & GENERAL CASES ---
+  {
+    id: 13,
+    title: "Case 13: The Painful Calf (PAD)",
+    category: "Vascular",
+    scenario: "55-year-old diabetic. Calf pain after walking 200m, relieved by rest. Shiny skin on legs.",
+    diagnosis: "Peripheral Arterial Disease (Claudication)",
+    findings: ["Weak Dorsalis Pedis Pulse", "Positive Buerger's Test", "Prolonged CRT", "Cold extremities"],
+    questions: [
+      { q: "Test to confirm arterial insufficiency?", options: ["Trendelenburg", "Buerger's Test", "Homan's", "Phalen's"], answer: "Buerger's Test", explanation: "Leg elevation causes pallor (ischemia); dependency causes reactive rubor." },
+      { q: "What is ABPI?", options: ["Ankle-Brachial Pressure Index", "Arterial Blood Pressure Indicator", "Aortic Blood Pressure Index", "None"], answer: "Ankle-Brachial Pressure Index", explanation: "Ratio of ankle to arm systolic pressure; diagnostic for PAD." }
+    ]
+  },
+  {
+    id: 14,
+    title: "Case 14: The Blue Fingers (Raynaud's)",
+    category: "Vascular",
+    scenario: "25-year-old female. Fingers turn white, then blue, then red upon exposure to cold.",
+    diagnosis: "Raynaud's Phenomenon",
+    findings: ["Color changes (Pallor -> Cyanosis -> Rubor)", "Cold digits", "Normal central pulses"],
+    questions: [
+      { q: "What is the sequence of color change?", options: ["Red-White-Blue", "White-Blue-Red", "Blue-Red-White", "Red-Blue-White"], answer: "White-Blue-Red", explanation: "Ischemia (White) -> Deoxygenation (Blue) -> Reperfusion (Red)." },
+      { q: "Primary cause?", options: ["Vasospasm", "Thrombus", "Embolus", "Atherosclerosis"], answer: "Vasospasm", explanation: "Exaggerated vasoconstriction of digital arteries triggered by cold or stress." }
+    ]
+  },
+  {
+    id: 15,
+    title: "Case 15: The Swollen Leg (DVT)",
+    category: "Vascular",
+    scenario: "40-year-old male, post-surgery. Sudden onset swelling and pain in right calf.",
+    diagnosis: "Deep Vein Thrombosis (DVT)",
+    findings: ["Unilateral edema", "Calf tenderness", "Warmth", "Distended superficial veins"],
+    questions: [
+      { q: "Clinical sign (though unreliable) for DVT?", options: ["Homan's Sign", "Trousseau's Sign", "Chvostek's Sign", "Murphy's Sign"], answer: "Homan's Sign", explanation: "Calf pain on forceful dorsiflexion of the foot." },
+      { q: "Major complication to fear?", options: ["Stroke", "Pulmonary Embolism", "MI", "Gangrene"], answer: "Pulmonary Embolism", explanation: "Dislodgement of the clot traveling to the pulmonary arteries." }
+    ]
+  }
+];
+
+const examQuestions = [
+  "Apply percussion to Traube's area. State the boundaries and expected sound in splenomegaly.",
+  "Differentiate between Central and Peripheral Cyanosis.",
+  "Apply the Capillary Refill Time (CRT) test. What is the normal value?",
+  "Measure the JVP. What is the reference point?",
+  "Compare between Barrel Chest and Pigeon Chest.",
+  "Apply percussion on Kroing's isthmus for a patient with Right Pneumothorax.",
+  "What are the causes of a Tapping Apex Beat?",
+  "Define Pulsus Paradoxus.",
+  "Apply Allen's Test. What is its aim?",
+  "Compare between Claudication Distance Test and Calf Tender Test.",
+  "Palpate for a 'Thrill'. Where is it best felt for Mitral Stenosis?",
+  "What is the 'Smoking Index'? Calculate it for a patient smoking 20 cigarettes/day for 10 years.",
+  "Define Dyspnea Grade 3.",
+  "Apply the test for 'Clubbing' (Schamroth's Window).",
+  "Differentiate between Hemoptysis and Hematemesis.",
+  "Apply inspection of the precordium for a patient with Right Ventricular Hypertrophy.",
+  "Define Vital Signs and enumerate them.",
+  "Mention a vital sign controlled only by the medulla and measure it.",
+  "Define Tachycardia and Bradycardia.",
+  "What are the causes of Tachycardia?",
+  "Define Pulse Deficit.",
+  "How do you assess Radio-Radial Delay? What are its causes?",
+  "Define Collapsing Pulse (Water-hammer). How do you assess it?",
+  "Compare between Systolic and Diastolic Blood Pressure.",
+  "What is the Pulse Pressure? Causes of wide pulse pressure?",
+  "Define Orthostatic Hypotension. How to measure it?",
+  "What is the 'Fifth Vital Sign'?",
+  "Define Cyanosis. What is the level of reduced Hb required?",
+  "What is Differential Cyanosis? Cause?",
+  "Define Clubbing. What is Lovibond’s Angle?",
+  "Enumerate Grades of Clubbing.",
+  "What is Hypertrophic Pulmonary Osteoarthropathy (HPOA)?",
+  "Define Edema. Types?",
+  "Compare between Pitting and Non-pitting edema.",
+  "How to perform the 1-minute pressure test for edema?",
+  "Define Jaundice. Where do you look for it?",
+  "Inspect the Hand of a Cardiac Patient. What are you looking for?",
+  "Define Malar Flush. Diagnosis?",
+  "Define Xanthelasma and Corneal Arcus.",
+  "What is De Musset’s Sign?",
+  "Differentiate between JVP and Carotid Pulse.",
+  "What is the Hepato-jugular Reflux test? Positive result?",
+  "Causes of Raised JVP.",
+  "Describe the Normal Chest Shape.",
+  "What is Pectus Excavatum (Funnel Chest)? Clinical significance?",
+  "Define Alar Chest (Flat Chest). Causes?",
+  "What is Harrison’s Sulcus?",
+  "Enumerate Grades of Dyspnea.",
+  "Differentiate between Orthopnea, Platypnea, and Trepopnea.",
+  "What is Paroxysmal Nocturnal Dyspnea (PND)?",
+  "Mention types of Sputum and diagnostic indications.",
+  "Define Litten’s Sign. Causes of unilateral loss?",
+  "Define Hoover’s Sign. Mechanism?",
+  "How to assess Tracheal Shift?",
+  "Causes of Tracheal Shift Towards the lesion.",
+  "Causes of Tracheal Shift Away from the lesion.",
+  "Define Tactile Vocal Fremitus (TVF).",
+  "Mention diseases that Increase TVF.",
+  "Mention diseases that Decrease TVF.",
+  "How to measure Chest Expansion? Normal values?",
+  "Define Percussion Notes (Resonant, Hyper-resonant, Dull, Stony Dull).",
+  "Apply percussion on Traube’s Area. Boundaries? Causes of dullness?",
+  "What is Tidal Percussion (Diaphragmatic Excursion)? Normal range?",
+  "What is the Bare Area of the Heart? How to percuss?",
+  "Differentiate between Bronchial and Vesicular breathing.",
+  "What are Adventitious Sounds?",
+  "Differentiate between Fine and Coarse Crackles.",
+  "Define Pleural Rub. Character?",
+  "Auscultate for Voice Sounds (Bronchophony, Egophony).",
+  "Inspect the Precordium. What are you looking for?",
+  "Define the Apex Beat. Normal location?",
+  "Causes of Apex Shift (Outward, Downward, Inward).",
+  "Causes of Absent Apex Beat.",
+  "What is a Parasternal Heave? Significance?",
+  "Palpate for Epigastric Pulsations. Origins?",
+  "Palpate Pulmonary Area. What does a pulsation mean?",
+  "Define S1 and S2.",
+  "Causes of Loud S1.",
+  "Causes of Soft S1.",
+  "What is Physiological Splitting of S2?",
+  "What is S3? When is it normal? When is it pathological?",
+  "What is S4? Mechanism?",
+  "Define Murmur. How to grade it?",
+  "Describe the murmur of Mitral Regurgitation.",
+  "Describe the murmur of Aortic Stenosis.",
+  "Describe the murmur of Aortic Regurgitation.",
+  "What is the Austin Flint Murmur?",
+  "What is the Graham Steell Murmur?",
+  "What is Pericardial Rub?",
+  "Examine a patient with Dextrocardia. Findings?",
+  "Define Intermittent Claudication.",
+  "Differentiate between Arterial and Neurogenic Claudication.",
+  "Perform Buerger’s Test (Rubor of Dependency).",
+  "Perform Heel Raising Test.",
+  "Palpate Dorsalis Pedis and Posterior Tibial arteries.",
+  "Calculate Ankle-Brachial Pressure Index (ABPI). Normal range?",
+  "Differentiate between Arterial and Venous Ulcers.",
+  "What is Raynaud’s Phenomenon? Stages?",
+  "Assess for Deep Vein Thrombosis (DVT).",
+  "Define Trendelenburg Test (for Varicose Veins)."
+];
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('study');
+  const [cases, setCases] = useState(initialCasesData);
+  const [selectedCase, setSelectedCase] = useState(null);
+  const [score, setScore] = useState(0);
+  const [randomQuestion, setRandomQuestion] = useState("");
+  const [showAnswer, setShowAnswer] = useState({});
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResponse, setAiResponse] = useState(null);
+  const [userAnswer, setUserAnswer] = useState("");
+  const [examTopic, setExamTopic] = useState("General");
+
+  // Builder State
+  const [newCase, setNewCase] = useState({
+    title: "",
+    category: "Respiratory",
+    scenario: "",
+    diagnosis: "",
+    findings: [""],
+    questions: [
+      { q: "", options: ["", "", "", ""], answer: "", explanation: "" }
+    ]
+  });
+
+  const handleAnswerClick = (caseId, qIndex, option, correctAnswer) => {
+    const key = `${caseId}-${qIndex}`;
+    if (showAnswer[key]) return; 
+
+    const isCorrect = option === correctAnswer;
+    setShowAnswer(prev => ({ ...prev, [key]: isCorrect ? 'correct' : 'incorrect', [`${key}-selected`]: option }));
+    
+    if (isCorrect) {
+      setScore(s => s + 1);
+    }
+  };
+
+  const spinRoulette = () => {
+    setRandomQuestion("Spinning...");
+    setTimeout(() => {
+      const random = examQuestions[Math.floor(Math.random() * examQuestions.length)];
+      setRandomQuestion(random);
+    }, 500);
+  };
+
+  // --- GEMINI INTEGRATION ---
+  const generateAIQuestion = async () => {
+    setAiLoading(true);
+    setAiResponse(null);
+    setUserAnswer("");
+    
+    const prompt = `You are a strict but fair medical professor examiner for final year medical students. 
+    Generate a challenging short clinical case vignette and a specific oral exam question about ${examTopic} (Respiratory, Cardiac, or General Examination). 
+    Do NOT provide the answer yet. 
+    Format:
+    [Vignette]: ...
+    [Question]: ...`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message);
+      const text = data.candidates[0].content.parts[0].text;
+      
+      setAiResponse({ type: 'question', text: text });
+    } catch (error) {
+      console.error("Gemini Error:", error);
+      setAiResponse({ type: 'error', text: "Failed to connect to the Examiner. Please try again." });
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const submitAIAnswer = async () => {
+    if (!userAnswer.trim()) return;
+    setAiLoading(true);
+    
+    const prompt = `You are a medical professor. 
+    The previous question was: """${aiResponse.text}"""
+    The student's answer is: """${userAnswer}"""
+    
+    Task:
+    1. Grade the answer on a scale of 1-10.
+    2. Provide a brief correction or model answer.
+    3. Explain the key clinical concept.
+    Be encouraging but strict on facts.`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message);
+      const text = data.candidates[0].content.parts[0].text;
+      
+      setAiResponse(prev => ({ ...prev, feedback: text, type: 'feedback' }));
+    } catch (error) {
+      setAiResponse(prev => ({ ...prev, feedback: "Error grading answer. Try again." }));
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  // --- CASE BUILDER FUNCTIONS ---
+  const handleAddFinding = () => {
+    setNewCase(prev => ({ ...prev, findings: [...prev.findings, ""] }));
+  };
+
+  const handleFindingChange = (index, value) => {
+    const updated = [...newCase.findings];
+    updated[index] = value;
+    setNewCase(prev => ({ ...prev, findings: updated }));
+  };
+
+  const handleQuestionChange = (qIndex, field, value, optIndex = null) => {
+    const updatedQs = [...newCase.questions];
+    if (field === 'options') {
+      updatedQs[qIndex].options[optIndex] = value;
+    } else {
+      updatedQs[qIndex][field] = value;
+    }
+    setNewCase(prev => ({ ...prev, questions: updatedQs }));
+  };
+
+  const saveCustomCase = () => {
+    const caseToAdd = {
+      ...newCase,
+      id: cases.length + 1
+    };
+    setCases(prev => [...prev, caseToAdd]);
+    alert("Case Added Successfully! Go to 'Clinical Cases' to play it.");
+    setNewCase({
+      title: "",
+      category: "Respiratory",
+      scenario: "",
+      diagnosis: "",
+      findings: [""],
+      questions: [{ q: "", options: ["", "", "", ""], answer: "", explanation: "" }]
+    });
+  };
+
+  const exportCases = () => {
+    const dataStr = JSON.stringify(cases, null, 2);
+    navigator.clipboard.writeText(dataStr);
+    alert("All cases (including new ones) copied to clipboard! You can send this JSON to the developer.");
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 text-gray-800 font-sans">
+      {/* Header */}
+      <header className="bg-blue-900 text-white p-6 shadow-lg sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold flex items-center gap-2">
+              <Stethoscope className="h-8 w-8" />
+              Clinical Mastery Pro
+            </h1>
+            <p className="text-blue-200 mt-1">Study • Practice • Create</p>
+          </div>
+          <div className="text-right bg-blue-800 px-4 py-2 rounded-lg">
+            <div className="text-xs uppercase tracking-wide opacity-80">Score</div>
+            <div className="text-2xl font-bold">{score}</div>
+          </div>
+        </div>
+      </header>
+
+      {/* Navigation */}
+      <div className="max-w-5xl mx-auto mt-6 flex gap-3 px-4 overflow-x-auto pb-2">
+        <button onClick={() => { setActiveTab('study'); setSelectedCase(null); }} className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-sm ${activeTab === 'study' ? 'bg-blue-600 text-white shadow-lg scale-105' : 'bg-white text-gray-600 hover:bg-gray-100'}`}>
+          <BookOpen className="h-5 w-5" /> Cases
+        </button>
+        <button onClick={() => setActiveTab('exam')} className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-sm ${activeTab === 'exam' ? 'bg-red-600 text-white shadow-lg scale-105' : 'bg-white text-gray-600 hover:bg-gray-100'}`}>
+          <Activity className="h-5 w-5" /> Oral Exam
+        </button>
+        <button onClick={() => setActiveTab('ai')} className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-sm ${activeTab === 'ai' ? 'bg-purple-600 text-white shadow-lg scale-105' : 'bg-white text-gray-600 hover:bg-gray-100'}`}>
+          <Brain className="h-5 w-5" /> AI Tutor
+        </button>
+        <button onClick={() => setActiveTab('builder')} className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-sm ${activeTab === 'builder' ? 'bg-orange-500 text-white shadow-lg scale-105' : 'bg-white text-gray-600 hover:bg-gray-100'}`}>
+          <PlusCircle className="h-5 w-5" /> Builder
+        </button>
+      </div>
+
+      {/* Main Content */}
+      <main className="max-w-5xl mx-auto mt-8 px-4 pb-12">
+        
+        {/* Study Mode List */}
+        {activeTab === 'study' && !selectedCase && (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade-in">
+            {cases.map((c) => (
+              <div 
+                key={c.id} 
+                onClick={() => setSelectedCase(c)}
+                className="bg-white p-5 rounded-xl shadow-sm hover:shadow-xl cursor-pointer border border-gray-200 transition-all hover:border-blue-400 group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3">
+                    <span className={`px-2 py-1 rounded text-xs font-bold uppercase tracking-wide ${
+                      c.category === 'Respiratory' ? 'bg-green-100 text-green-700' :
+                      c.category === 'Cardiac' ? 'bg-red-100 text-red-700' :
+                      'bg-purple-100 text-purple-700'
+                    }`}>
+                      {c.category}
+                    </span>
+                    {c.id > 15 && <span className="bg-orange-100 text-orange-700 px-2 py-1 rounded text-xs font-bold">Custom</span>}
+                  </div>
+                  <h3 className="text-lg font-bold text-gray-900 mb-2 leading-tight group-hover:text-blue-600 transition-colors">{c.title}</h3>
+                  <p className="text-gray-500 text-sm line-clamp-3 mb-4">{c.scenario}</p>
+                </div>
+                <div className="flex items-center text-blue-500 text-sm font-semibold mt-2">
+                  Study Case <ChevronRight className="h-4 w-4 ml-1 transition-transform group-hover:translate-x-1" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Case Detail View */}
+        {activeTab === 'study' && selectedCase && (
+          <div className="animate-slide-up">
+            <button 
+              onClick={() => setSelectedCase(null)}
+              className="text-gray-500 hover:text-blue-600 font-medium mb-4 flex items-center gap-2 transition-colors"
+            >
+              <RotateCcw className="h-4 w-4" /> Back to All Cases
+            </button>
+
+            <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-200">
+              <div className="p-8 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
+                <h2 className="text-3xl font-extrabold text-gray-900 mb-4">{selectedCase.title}</h2>
+                <div className="bg-blue-50 p-6 rounded-xl border-l-4 border-blue-500 text-blue-900 shadow-inner">
+                  <h4 className="text-sm font-bold uppercase text-blue-400 mb-1">Scenario</h4>
+                  <p className="text-lg leading-relaxed">{selectedCase.scenario}</p>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-3">
+                <div className="p-8 bg-gray-50 border-r border-gray-100 col-span-1">
+                  <h3 className="text-lg font-bold flex items-center gap-2 mb-4 text-gray-800">
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                    Key Findings
+                  </h3>
+                  <ul className="space-y-3 mb-6">
+                    {selectedCase.findings.map((f, i) => (
+                      <li key={i} className="flex items-start gap-2 text-gray-700 text-sm font-medium">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-400 mt-1.5 flex-shrink-0"></span>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-1">Diagnosis</div>
+                    <div className="text-lg font-extrabold text-blue-800">{selectedCase.diagnosis}</div>
+                  </div>
+                </div>
+
+                <div className="p-8 col-span-2">
+                  <h3 className="text-lg font-bold flex items-center gap-2 mb-6 text-gray-800">
+                    <HelpCircle className="h-5 w-5 text-purple-600" />
+                    Practical Quiz
+                  </h3>
+                  
+                  <div className="space-y-6">
+                    {selectedCase.questions.map((q, idx) => {
+                      const key = `${selectedCase.id}-${idx}`;
+                      const status = showAnswer[key];
+                      const selected = showAnswer[`${key}-selected`];
+
+                      return (
+                        <div key={idx} className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-md transition-shadow">
+                          <p className="font-semibold text-gray-800 text-lg mb-4">{q.q}</p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {q.options.map((opt, i) => (
+                              <button
+                                key={i}
+                                onClick={() => handleAnswerClick(selectedCase.id, idx, opt, q.answer)}
+                                disabled={!!status}
+                                className={`text-left p-3 rounded-lg transition-all border font-medium ${
+                                  status 
+                                    ? opt === q.answer 
+                                      ? 'bg-green-100 border-green-500 text-green-900'
+                                      : opt === selected 
+                                        ? 'bg-red-50 border-red-300 text-red-800'
+                                        : 'bg-gray-50 border-gray-100 text-gray-400 opacity-60'
+                                    : 'hover:bg-blue-50 border-gray-200 hover:border-blue-400 text-gray-600'
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            ))}
+                          </div>
+                          {status && (
+                            <div className={`mt-4 p-4 rounded-lg text-sm flex gap-3 ${status === 'correct' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-900'}`}>
+                              {status === 'correct' ? <CheckCircle className="h-5 w-5 flex-shrink-0" /> : <AlertCircle className="h-5 w-5 flex-shrink-0" />}
+                              <div>
+                                <span className="font-bold block mb-1">{status === 'correct' ? 'Correct!' : 'Incorrect.'}</span>
+                                {q.explanation}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Exam Mode */}
+        {activeTab === 'exam' && (
+          <div className="flex flex-col items-center justify-center py-12 animate-fade-in">
+            <div className="bg-white p-10 rounded-3xl shadow-2xl max-w-2xl w-full text-center border-t-8 border-red-500">
+              <div className="mb-8">
+                <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <AlertCircle className="h-10 w-10 text-red-600" />
+                </div>
+                <h2 className="text-3xl font-black text-gray-900">Oral & Practical Roulette</h2>
+                <p className="text-gray-500 mt-2 text-lg">Instant random questions from the examiner's sheet.</p>
+              </div>
+
+              <div className="bg-gray-50 p-8 rounded-2xl min-h-[200px] flex items-center justify-center mb-8 relative overflow-hidden border-2 border-dashed border-gray-200">
+                {randomQuestion ? (
+                  <p className="text-2xl font-bold text-gray-800 leading-snug animate-pulse-once">
+                    "{randomQuestion}"
+                  </p>
+                ) : (
+                  <div className="text-gray-400 italic flex flex-col items-center">
+                    <RotateCcw className="h-8 w-8 mb-2 opacity-50" />
+                    Press Spin to start examination...
+                  </div>
+                )}
+              </div>
+
+              <button 
+                onClick={spinRoulette}
+                className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold py-5 rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-3 text-xl"
+              >
+                <RotateCcw className="h-6 w-6" />
+                SPIN QUESTION
+              </button>
+            </div>
+            
+            <div className="mt-12 max-w-2xl text-center">
+              <div className="inline-block bg-white px-4 py-2 rounded-full text-sm font-semibold text-gray-500 shadow-sm border border-gray-200">
+                Database contains 70+ exam questions
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* AI Examiner Mode */}
+        {activeTab === 'ai' && (
+          <div className="animate-fade-in max-w-3xl mx-auto">
+            <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-purple-200">
+              <div className="p-8 bg-gradient-to-br from-purple-50 to-white border-b border-purple-100 text-center">
+                <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Sparkles className="h-8 w-8 text-purple-600" />
+                </div>
+                <h2 className="text-3xl font-black text-gray-900 mb-2">AI Examiner ✨</h2>
+                <p className="text-gray-500">Infinite random clinical vignettes generated by Gemini LLM.</p>
+              </div>
+
+              <div className="p-8">
+                {!aiResponse && !aiLoading && (
+                  <div className="text-center">
+                    <label className="block text-sm font-bold text-gray-700 mb-3 uppercase tracking-wide">Select Exam Topic</label>
+                    <div className="flex gap-4 justify-center mb-8">
+                      {['Respiratory', 'Cardiac', 'General'].map(topic => (
+                        <button
+                          key={topic}
+                          onClick={() => setExamTopic(topic)}
+                          className={`px-6 py-3 rounded-lg border-2 font-bold transition-all ${
+                            examTopic === topic 
+                              ? 'border-purple-600 bg-purple-50 text-purple-700' 
+                              : 'border-gray-200 hover:border-purple-300 text-gray-500'
+                          }`}
+                        >
+                          {topic}
+                        </button>
+                      ))}
+                    </div>
+                    <button 
+                      onClick={generateAIQuestion}
+                      className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-4 px-12 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2 mx-auto"
+                    >
+                      <Brain className="h-5 w-5" />
+                      Generate New Case
+                    </button>
+                  </div>
+                )}
+
+                {aiLoading && (
+                  <div className="text-center py-12">
+                    <Loader className="h-10 w-10 text-purple-600 animate-spin mx-auto mb-4" />
+                    <p className="text-gray-500 font-medium animate-pulse">The Professor is thinking...</p>
+                  </div>
+                )}
+
+                {aiResponse && !aiLoading && (
+                  <div className="animate-slide-up">
+                    <div className="bg-gray-50 p-6 rounded-xl border border-gray-200 mb-6">
+                      <h3 className="text-sm font-bold text-purple-600 uppercase mb-2">Clinical Scenario & Question</h3>
+                      <div className="text-lg text-gray-800 whitespace-pre-wrap leading-relaxed font-medium">
+                        {aiResponse.text}
+                      </div>
+                    </div>
+
+                    {aiResponse.type === 'question' && (
+                      <div className="space-y-4">
+                        <textarea
+                          value={userAnswer}
+                          onChange={(e) => setUserAnswer(e.target.value)}
+                          placeholder="Type your answer here like a doctor..."
+                          className="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-purple-500 focus:ring-0 transition-all min-h-[120px] text-gray-700 font-medium"
+                        />
+                        <div className="flex gap-3">
+                          <button 
+                            onClick={submitAIAnswer}
+                            disabled={!userAnswer.trim()}
+                            className="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-3 rounded-lg shadow transition-colors flex items-center justify-center gap-2"
+                          >
+                            <Send className="h-4 w-4" /> Submit Answer
+                          </button>
+                          <button 
+                            onClick={generateAIQuestion}
+                            className="px-6 py-3 border-2 border-gray-200 hover:bg-gray-50 rounded-lg font-bold text-gray-600 transition-colors"
+                          >
+                            Skip
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {aiResponse.type === 'feedback' && (
+                      <div className="animate-fade-in space-y-6">
+                        <div className="bg-green-50 p-6 rounded-xl border border-green-200">
+                          <h3 className="text-sm font-bold text-green-700 uppercase mb-2 flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4" /> Professor's Feedback
+                          </h3>
+                          <div className="text-gray-800 whitespace-pre-wrap leading-relaxed">
+                            {aiResponse.feedback}
+                          </div>
+                        </div>
+                        <button 
+                          onClick={generateAIQuestion}
+                          className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-4 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2"
+                        >
+                          <RotateCcw className="h-5 w-5" /> Next Case
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Builder Mode */}
+        {activeTab === 'builder' && (
+          <div className="animate-fade-in max-w-3xl mx-auto">
+            <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-orange-200">
+              <div className="p-6 bg-gradient-to-br from-orange-50 to-white border-b border-orange-100 flex justify-between items-center">
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900">Custom Case Builder</h2>
+                  <p className="text-gray-500">Create new cases from your lectures.</p>
+                </div>
+                <button onClick={exportCases} className="text-orange-600 hover:bg-orange-50 px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors border border-orange-200">
+                  <Copy className="h-4 w-4" /> Copy All Data
+                </button>
+              </div>
+
+              <div className="p-8 space-y-6">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1">Case Title</label>
+                    <input 
+                      className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-orange-300 outline-none" 
+                      placeholder="e.g. Case 16: The Silent Chest"
+                      value={newCase.title}
+                      onChange={e => setNewCase({...newCase, title: e.target.value})}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1">Category</label>
+                    <select 
+                      className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-orange-300 outline-none"
+                      value={newCase.category}
+                      onChange={e => setNewCase({...newCase, category: e.target.value})}
+                    >
+                      <option>Respiratory</option>
+                      <option>Cardiac</option>
+                      <option>Vascular</option>
+                      <option>General</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Clinical Scenario</label>
+                  <textarea 
+                    className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-orange-300 outline-none min-h-[100px]" 
+                    placeholder="Describe the patient age, symptoms, and history..."
+                    value={newCase.scenario}
+                    onChange={e => setNewCase({...newCase, scenario: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">Diagnosis</label>
+                  <input 
+                    className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-orange-300 outline-none" 
+                    placeholder="e.g. Pneumothorax"
+                    value={newCase.diagnosis}
+                    onChange={e => setNewCase({...newCase, diagnosis: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-2">Key Findings (Inspection, Palpation, etc.)</label>
+                  {newCase.findings.map((f, i) => (
+                    <div key={i} className="mb-2">
+                      <input 
+                        className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-orange-300 outline-none" 
+                        placeholder={`Finding ${i+1}`}
+                        value={f}
+                        onChange={e => handleFindingChange(i, e.target.value)}
+                      />
+                    </div>
+                  ))}
+                  <button onClick={handleAddFinding} className="text-orange-600 text-sm font-bold mt-1 flex items-center gap-1 hover:text-orange-800">
+                    <PlusCircle className="h-4 w-4" /> Add Finding
+                  </button>
+                </div>
+
+                <div className="border-t border-gray-200 pt-6">
+                  <h3 className="text-lg font-bold text-gray-900 mb-4">Quiz Question (McQ)</h3>
+                  <div className="bg-orange-50 p-4 rounded-xl space-y-4">
+                    <input 
+                      className="w-full p-3 border rounded-lg" 
+                      placeholder="Question Text"
+                      value={newCase.questions[0].q}
+                      onChange={e => handleQuestionChange(0, 'q', e.target.value)}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      {newCase.questions[0].options.map((opt, i) => (
+                        <input 
+                          key={i}
+                          className="w-full p-2 border rounded-lg" 
+                          placeholder={`Option ${i+1}`}
+                          value={opt}
+                          onChange={e => handleQuestionChange(0, 'options', e.target.value, i)}
+                        />
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <input 
+                        className="w-full p-2 border rounded-lg" 
+                        placeholder="Correct Answer (must match one option)"
+                        value={newCase.questions[0].answer}
+                        onChange={e => handleQuestionChange(0, 'answer', e.target.value)}
+                      />
+                      <input 
+                        className="w-full p-2 border rounded-lg" 
+                        placeholder="Explanation"
+                        value={newCase.questions[0].explanation}
+                        onChange={e => handleQuestionChange(0, 'explanation', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <button 
+                  onClick={saveCustomCase}
+                  className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-4 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <Save className="h-5 w-5" /> Save & Play Case
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </main>
+    </div>
+  );
+}
